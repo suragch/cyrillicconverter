@@ -4,5 +4,5 @@
 /// optional `+<build>` suffix). Enforced by automated tests.
 const String appVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '1.4.0',
+  defaultValue: '1.5.0',
 );

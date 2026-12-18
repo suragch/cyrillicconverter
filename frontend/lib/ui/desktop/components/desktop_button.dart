@@ -6,6 +6,7 @@ enum DesktopButtonVariant { primary, secondary, subtle, danger, success }
 class DesktopButton extends StatefulWidget {
   final VoidCallback? onPressed;
   final Widget? icon;
+  final Widget? trailing;
   final String label;
   final String? shortcutHint;
   final DesktopButtonVariant variant;
@@ -18,6 +19,7 @@ class DesktopButton extends StatefulWidget {
     required this.onPressed,
     required this.label,
     this.icon,
+    this.trailing,
     this.shortcutHint,
     this.variant = DesktopButtonVariant.secondary,
     this.isLoading = false,
@@ -220,6 +222,16 @@ class _DesktopButtonState extends State<DesktopButton> {
                           : DesktopTheme.textSecondary,
                     ),
                   ),
+                ),
+              ],
+              if (widget.trailing != null) ...[
+                const SizedBox(width: 4),
+                IconTheme(
+                  data: IconThemeData(
+                    size: widget.isDense ? 14 : 16,
+                    color: fg,
+                  ),
+                  child: widget.trailing!,
                 ),
               ],
             ],

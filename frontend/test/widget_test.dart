@@ -1850,6 +1850,161 @@ void main() {
         expect(find.text('Санал 1 / 1'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'Reject menu button and custom reason dialog work on suggestions and missing words tabs',
+      (tester) async {
+        tester.view.physicalSize = const Size(1400, 900);
+        tester.view.devicePixelRatio = 1.0;
+
+        final mockOverrides = _RoutingMockHttpOverrides({
+          'GET /admin/missing': (_) => _MockResponse(
+            200,
+            jsonEncode({
+              'missing': [
+                {'id': 1, 'cyrillic': 'алдагдсанүг', 'frequency': 5},
+              ],
+              'total': 1,
+            }),
+          ),
+          'GET /admin/suggestions': (_) => _MockResponse(
+            200,
+            jsonEncode({
+              'suggestions': [
+                {
+                  'id': 20,
+                  'cyrillic': 'саналүг',
+                  'menksoft_code': 'menk_20',
+                  'submitted_by': 'u1',
+                },
+                {
+                  'id': 21,
+                  'cyrillic': 'дараагийнүг',
+                  'menksoft_code': 'menk_21',
+                  'submitted_by': 'u2',
+                },
+              ],
+              'total': 2,
+            }),
+          ),
+          'GET /admin/words/check': (url) => _MockResponse(
+            200,
+            jsonEncode({
+              'cyrillic': url.queryParameters['cyrillic'] ?? '',
+              'exists': false,
+              'definitions': [],
+              'rejectionHistory': [],
+            }),
+          ),
+          'POST /admin/suggestions/reject': (_) =>
+              _MockResponse(200, jsonEncode({'success': true})),
+          'POST /admin/missing/reject': (_) =>
+              _MockResponse(200, jsonEncode({'success': true})),
+        });
+        HttpOverrides.global = mockOverrides;
+        addTearDown(() {
+          HttpOverrides.global = null;
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: ModeratorPage(
+                serverUrl: 'http://localhost:8080',
+                authToken: 'mod-token',
+                moderatorId: 'mod1',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Single consolidated danger menu button replaces the two separate buttons
+        expect(find.text('Татгалзах'), findsOneWidget);
+        expect(find.text('Кирилл алдаатай'), findsNothing);
+        expect(find.text('Үг биш'), findsNothing);
+
+        // Open menu and verify items
+        await tester.tap(find.text('Татгалзах'));
+        await tester.pumpAndSettle();
+        expect(find.text('Кирилл бичгийн алдаатай'), findsOneWidget);
+        expect(find.text('Кирилл үг биш'), findsOneWidget);
+        expect(find.text('Бусад шалтгаан...'), findsOneWidget);
+
+        // Open custom reason dialog from menu
+        await tester.tap(find.text('Бусад шалтгаан...'));
+        await tester.pumpAndSettle();
+        expect(find.text('Татгалзах шалтгаан'), findsOneWidget);
+
+        // Whitespace-only input does not submit on Enter
+        await tester.enterText(find.byType(TextField), '   ');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.text('Татгалзах шалтгаан'), findsOneWidget);
+        expect(
+          mockOverrides.capturedBodies['POST /admin/suggestions/reject'],
+          isNull,
+        );
+
+        // Esc cancels dialog without sending a request
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Татгалзах шалтгаан'), findsNothing);
+        expect(
+          mockOverrides.capturedBodies['POST /admin/suggestions/reject'],
+          isNull,
+        );
+
+        // Hotkey 'R' opens custom reason dialog; typing '2'/'3'/'r' does not trigger page shortcuts
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+        await tester.pumpAndSettle();
+        expect(find.text('Татгалзах шалтгаан'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField), '  Давхардсан 23r  ');
+        await tester.pump();
+        expect(
+          mockOverrides.capturedBodies['POST /admin/suggestions/reject'],
+          isNull,
+        );
+
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        final sugBodies =
+            mockOverrides.capturedBodies['POST /admin/suggestions/reject']!;
+        expect(sugBodies, hasLength(1));
+        final sugPayload = jsonDecode(sugBodies.first) as Map<String, dynamic>;
+        expect(sugPayload['id'], 20);
+        expect(sugPayload['reason'], 'Давхардсан 23r');
+        expect(find.text('дараагийнүг'), findsOneWidget);
+
+        // Verify Missing Words tab also uses the consolidated menu button and custom reason dialog
+        await tester.tap(find.text('Дутуу үгс'));
+        await tester.pumpAndSettle();
+        expect(find.text('алдагдсанүг'), findsOneWidget);
+        expect(find.text('Татгалзах'), findsOneWidget);
+        expect(find.text('Кирилл алдаатай'), findsNothing);
+        expect(find.text('Үг биш'), findsNothing);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+        await tester.pumpAndSettle();
+        expect(find.text('Татгалзах шалтгаан'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), 'Түр зуурын нэр');
+        await tester.pump();
+        await tester.tap(find.text('Татгалзах').last);
+        await tester.pumpAndSettle();
+
+        final missingBodies =
+            mockOverrides.capturedBodies['POST /admin/missing/reject']!;
+        expect(missingBodies, hasLength(1));
+        final missingPayload =
+            jsonDecode(missingBodies.first) as Map<String, dynamic>;
+        expect(missingPayload['cyrillic'], 'алдагдсанүг');
+        expect(missingPayload['reason'], 'Түр зуурын нэр');
+      },
+    );
   });
 }
 
@@ -1861,24 +2016,31 @@ class _MockResponse {
 
 class _RoutingMockHttpOverrides extends HttpOverrides {
   final Map<String, FutureOr<_MockResponse> Function(Uri url)> routes;
+  final Map<String, List<String>> capturedBodies = {};
   _RoutingMockHttpOverrides(this.routes);
 
   @override
   HttpClient createHttpClient(SecurityContext? context) {
-    return _RoutingMockHttpClient(routes);
+    return _RoutingMockHttpClient(routes, capturedBodies);
   }
 }
 
 class _RoutingMockHttpClient implements HttpClient {
   final Map<String, FutureOr<_MockResponse> Function(Uri url)> routes;
-  _RoutingMockHttpClient(this.routes);
+  final Map<String, List<String>> capturedBodies;
+  _RoutingMockHttpClient(this.routes, this.capturedBodies);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   @override
   Future<HttpClientRequest> openUrl(String method, Uri url) async {
-    return _RoutingMockRequest(method.toUpperCase(), url, routes);
+    return _RoutingMockRequest(
+      method.toUpperCase(),
+      url,
+      routes,
+      capturedBodies,
+    );
   }
 
   @override
@@ -1896,8 +2058,10 @@ class _RoutingMockRequest implements HttpClientRequest {
   final String method;
   final Uri url;
   final Map<String, FutureOr<_MockResponse> Function(Uri url)> routes;
+  final Map<String, List<String>> capturedBodies;
+  final List<int> _bodyBytes = [];
 
-  _RoutingMockRequest(this.method, this.url, this.routes);
+  _RoutingMockRequest(this.method, this.url, this.routes, this.capturedBodies);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -1918,16 +2082,23 @@ class _RoutingMockRequest implements HttpClientRequest {
   HttpHeaders get headers => _MockHttpHeaders();
 
   @override
-  void add(List<int> data) {}
+  void add(List<int> data) {
+    _bodyBytes.addAll(data);
+  }
 
   @override
   Future addStream(Stream<List<int>> stream) async {
-    await stream.drain();
+    await for (final chunk in stream) {
+      _bodyBytes.addAll(chunk);
+    }
   }
 
   @override
   Future<HttpClientResponse> close() async {
     final key = '$method ${url.path}';
+    if (_bodyBytes.isNotEmpty) {
+      capturedBodies.putIfAbsent(key, () => []).add(utf8.decode(_bodyBytes));
+    }
     final handler = routes[key];
     final res = handler != null
         ? await handler(url)

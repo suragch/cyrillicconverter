@@ -1,3 +1,8 @@
+## 1.5.0 - 2026.12.18
+
+- Replace the two separate reject buttons in the moderator Suggestions and Missing Words queues with a single **`Татгалзах ▾`** dropdown menu containing the two built-in reasons (`Кирилл бичгийн алдаатай`, `Кирилл үг биш`) and a custom reason option (`Бусад шалтгаан...`).
+- Add a custom rejection reason dialog with non-empty trimmed validation and keyboard ergonomics (`R` shortcut to open, auto-focused text field, `Enter` to submit, `Esc` to cancel, focus restoration on close, and direct `2`/`3` shortcuts preserved).
+
 ## 1.4.0 - 2026.12.18
 
 - Add Mongolian nirugu (`U+180A`, `᠊`) support using `_` as the Latin shortcut (also mapping deprecated `ZWJ` / `U+200D` to `_`), and add a `Nirugu (_)` key to the virtual keyboard in `AddEditWordDialog` and `EditSuggestionDialog`.

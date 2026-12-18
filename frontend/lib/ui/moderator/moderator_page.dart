@@ -34,6 +34,9 @@ class ModeratorPage extends StatefulWidget {
 }
 
 class _ModeratorPageState extends State<ModeratorPage> {
+  static const String _rejectReasonSpelling = 'Кирилл бичгийн алдаатай';
+  static const String _rejectReasonNotCyrillic = 'Кирилл үг биш';
+
   int _activeQueueTab = 0; // 0: Suggestions, 1: Missing words
   List<dynamic> _missingWords = [];
   int _totalMissing = 0;
@@ -623,6 +626,115 @@ class _ModeratorPageState extends State<ModeratorPage> {
     }
   }
 
+  Future<void> _openCustomRejectSuggestionDialog() async {
+    if (_isActionInProgress ||
+        _suggestions.isEmpty ||
+        _currentIndex >= _suggestions.length) {
+      return;
+    }
+    final cyrillic = _suggestions[_currentIndex]['cyrillic'] as String? ?? '';
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => _CustomRejectReasonDialog(cyrillic: cyrillic),
+    );
+    if (!mounted) {
+      return;
+    }
+    _keyboardFocusNode.requestFocus();
+    if (reason != null && reason.isNotEmpty) {
+      await _handleRejectCurrent(reason);
+    }
+  }
+
+  Future<void> _openCustomRejectMissingDialog(String cyrillic) async {
+    if (_isActionInProgress) {
+      return;
+    }
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => _CustomRejectReasonDialog(cyrillic: cyrillic),
+    );
+    if (!mounted) {
+      return;
+    }
+    _keyboardFocusNode.requestFocus();
+    if (reason != null && reason.isNotEmpty) {
+      await _handleRejectMissing(cyrillic, reason);
+    }
+  }
+
+  Widget _buildShortcutBadge(String keyLabel) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      decoration: BoxDecoration(
+        color: DesktopTheme.secondarySurface,
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: DesktopTheme.border, width: 1),
+      ),
+      child: Text(
+        keyLabel,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          fontFamily: 'monospace',
+          color: DesktopTheme.textSecondary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRejectMenuButton({
+    required bool enabled,
+    required void Function(String reason) onSelectReason,
+    required VoidCallback onCustomReason,
+  }) {
+    return MenuAnchor(
+      onClose: () {
+        if (mounted) {
+          _keyboardFocusNode.requestFocus();
+        }
+      },
+      builder: (context, controller, child) {
+        return DesktopButton(
+          onPressed: enabled
+              ? () {
+                  if (controller.isOpen) {
+                    controller.close();
+                  } else {
+                    controller.open();
+                  }
+                }
+              : null,
+          label: 'Татгалзах',
+          variant: DesktopButtonVariant.danger,
+          trailing: const Icon(Icons.arrow_drop_down),
+        );
+      },
+      menuChildren: [
+        MenuItemButton(
+          onPressed: enabled
+              ? () => onSelectReason(_rejectReasonSpelling)
+              : null,
+          trailingIcon: _buildShortcutBadge('2'),
+          child: const Text(_rejectReasonSpelling),
+        ),
+        MenuItemButton(
+          onPressed: enabled
+              ? () => onSelectReason(_rejectReasonNotCyrillic)
+              : null,
+          trailingIcon: _buildShortcutBadge('3'),
+          child: const Text(_rejectReasonNotCyrillic),
+        ),
+        const Divider(height: 1),
+        MenuItemButton(
+          onPressed: enabled ? onCustomReason : null,
+          trailingIcon: _buildShortcutBadge('R'),
+          child: const Text('Бусад шалтгаан...'),
+        ),
+      ],
+    );
+  }
+
   void _removeSuggestionById(
     int id, {
     String? autoResolvedCyrillic,
@@ -1124,14 +1236,22 @@ class _ModeratorPageState extends State<ModeratorPage> {
         if (_isActionInProgress) {
           return KeyEventResult.handled;
         }
-        _handleRejectCurrent('Кирилл бичгийн алдаатай');
+        _handleRejectCurrent(_rejectReasonSpelling);
         return KeyEventResult.handled;
       } else if (key == LogicalKeyboardKey.digit3 ||
           key == LogicalKeyboardKey.numpad3) {
         if (_isActionInProgress) {
           return KeyEventResult.handled;
         }
-        _handleRejectCurrent('Кирилл үг биш');
+        _handleRejectCurrent(_rejectReasonNotCyrillic);
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.keyR &&
+          !HardwareKeyboard.instance.isControlPressed &&
+          !HardwareKeyboard.instance.isMetaPressed &&
+          !HardwareKeyboard.instance.isAltPressed) {
+        if (!_isActionInProgress) {
+          _openCustomRejectSuggestionDialog();
+        }
         return KeyEventResult.handled;
       } else if (key == LogicalKeyboardKey.keyE) {
         if (!_isActionInProgress) {
@@ -1168,14 +1288,22 @@ class _ModeratorPageState extends State<ModeratorPage> {
         if (_isActionInProgress) {
           return KeyEventResult.handled;
         }
-        _handleRejectMissing(cyrillic, 'Кирилл бичгийн алдаатай');
+        _handleRejectMissing(cyrillic, _rejectReasonSpelling);
         return KeyEventResult.handled;
       } else if (key == LogicalKeyboardKey.digit3 ||
           key == LogicalKeyboardKey.numpad3) {
         if (_isActionInProgress) {
           return KeyEventResult.handled;
         }
-        _handleRejectMissing(cyrillic, 'Кирилл үг биш');
+        _handleRejectMissing(cyrillic, _rejectReasonNotCyrillic);
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.keyR &&
+          !HardwareKeyboard.instance.isControlPressed &&
+          !HardwareKeyboard.instance.isMetaPressed &&
+          !HardwareKeyboard.instance.isAltPressed) {
+        if (!_isActionInProgress) {
+          _openCustomRejectMissingDialog(cyrillic);
+        }
         return KeyEventResult.handled;
       } else if (key == LogicalKeyboardKey.space ||
           key == LogicalKeyboardKey.arrowRight) {
@@ -2239,25 +2367,10 @@ class _ModeratorPageState extends State<ModeratorPage> {
                         shortcutHint: menksoft.trim().isEmpty ? '1' : null,
                         variant: DesktopButtonVariant.secondary,
                       ),
-                    DesktopButton(
-                      onPressed: _isActionInProgress
-                          ? null
-                          : () {
-                              _handleRejectCurrent('Кирилл бичгийн алдаатай');
-                            },
-                      label: 'Кирилл алдаатай',
-                      shortcutHint: '2',
-                      variant: DesktopButtonVariant.danger,
-                    ),
-                    DesktopButton(
-                      onPressed: _isActionInProgress
-                          ? null
-                          : () {
-                              _handleRejectCurrent('Кирилл үг биш');
-                            },
-                      label: 'Үг биш',
-                      shortcutHint: '3',
-                      variant: DesktopButtonVariant.danger,
+                    _buildRejectMenuButton(
+                      enabled: !_isActionInProgress,
+                      onSelectReason: _handleRejectCurrent,
+                      onCustomReason: _openCustomRejectSuggestionDialog,
                     ),
                     DesktopButton(
                       onPressed: _isActionInProgress ? null : _openEditDialog,
@@ -2591,25 +2704,12 @@ class _ModeratorPageState extends State<ModeratorPage> {
                       shortcutHint: '1 / E',
                       variant: DesktopButtonVariant.primary,
                     ),
-                    DesktopButton(
-                      onPressed: _isActionInProgress
-                          ? null
-                          : () => _handleRejectMissing(
-                              cyrillic,
-                              'Кирилл бичгийн алдаатай',
-                            ),
-                      label: 'Кирилл алдаатай',
-                      shortcutHint: '2',
-                      variant: DesktopButtonVariant.danger,
-                    ),
-                    DesktopButton(
-                      onPressed: _isActionInProgress
-                          ? null
-                          : () =>
-                                _handleRejectMissing(cyrillic, 'Кирилл үг биш'),
-                      label: 'Үг биш',
-                      shortcutHint: '3',
-                      variant: DesktopButtonVariant.danger,
+                    _buildRejectMenuButton(
+                      enabled: !_isActionInProgress,
+                      onSelectReason: (reason) =>
+                          _handleRejectMissing(cyrillic, reason),
+                      onCustomReason: () =>
+                          _openCustomRejectMissingDialog(cyrillic),
                     ),
                     DesktopButton(
                       onPressed: _missingWords.length > 1 ? _skipMissing : null,
@@ -2623,6 +2723,105 @@ class _ModeratorPageState extends State<ModeratorPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CustomRejectReasonDialog extends StatefulWidget {
+  final String cyrillic;
+
+  const _CustomRejectReasonDialog({required this.cyrillic});
+
+  @override
+  State<_CustomRejectReasonDialog> createState() =>
+      _CustomRejectReasonDialogState();
+}
+
+class _CustomRejectReasonDialogState extends State<_CustomRejectReasonDialog> {
+  final TextEditingController _controller = TextEditingController();
+  bool _canSubmit = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String value) {
+    final next = value.trim().isNotEmpty;
+    if (next != _canSubmit) {
+      setState(() => _canSubmit = next);
+    }
+  }
+
+  void _submit() {
+    final trimmed = _controller.text.trim();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    Navigator.of(context).pop(trimmed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).pop(null),
+      },
+      child: DesktopDialogFrame(
+        title: 'Татгалзах шалтгаан',
+        maxWidth: 440,
+        leadingIcon: const Icon(
+          Icons.block_rounded,
+          size: 18,
+          color: DesktopTheme.danger,
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '"${widget.cyrillic}" үгийг татгалзах шалтгаанаа бичнэ үү:',
+              style: DesktopTheme.body,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              textInputAction: TextInputAction.done,
+              onChanged: _onChanged,
+              onSubmitted: (_) => _submit(),
+              style: const TextStyle(fontSize: 13),
+              decoration: const InputDecoration(
+                labelText: 'Шалтгаан',
+                border: OutlineInputBorder(
+                  borderRadius: DesktopTheme.roundedSmall,
+                ),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          DesktopButton(
+            onPressed: () => Navigator.of(context).pop(null),
+            label: 'Цуцлах',
+            variant: DesktopButtonVariant.secondary,
+            isDense: true,
+          ),
+          const SizedBox(width: 8),
+          DesktopButton(
+            onPressed: _canSubmit ? _submit : null,
+            label: 'Татгалзах',
+            variant: DesktopButtonVariant.danger,
+            isDense: true,
+          ),
+        ],
       ),
     );
   }

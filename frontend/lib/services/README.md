@@ -11,7 +11,7 @@ Platform services handling cross-platform file downloading (Web DOM Blob vs Desk
 
 ## Invariants
 - `[local_dictionary_service.dart:LocalDictionaryService]`: Defensively normalizes all Cyrillic keys via `LatinIme.normalizeCyrillic`. Disk writes are strictly serialized via `_persistLock` to prevent concurrent write races. Synchronous memory lookups never block rendering frames.
-- `[latin_ime.dart:LatinIme]`: Abbreviations matching uppercase patterns preserve casing during normalization; regular words are lowercased. Narrow No-Break Space (U+202F) and MVS map to hyphen. Numeric characters are guarded from FVS conversions.
+- `[latin_ime.dart:LatinIme]`: Abbreviations matching uppercase patterns preserve casing during normalization; regular words are lowercased. Narrow No-Break Space (U+202F) and MVS map to hyphen; Zero-Width Joiner (U+200D) and Nirugu (U+180A) map to underscore. Numeric characters are guarded from FVS conversions.
 - `[file_downloader_stub.dart:downloadFileFromBytes]`: Falls back to `Directory.current` if `$HOME/Downloads` is unreachable.
 
 ## Side Effects

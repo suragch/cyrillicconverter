@@ -743,6 +743,7 @@ class _AddEditWordDialogState extends State<AddEditWordDialog> {
                               'Дагавар & Хувилбар (Control / Suffixes)',
                               [
                                 ('-', 'MVS (-)'),
+                                ('_', 'Nirugu (_)'),
                                 ('1', 'FVS1 (1)'),
                                 ('2', 'FVS2 (2)'),
                                 ('3', 'FVS3 (3)'),

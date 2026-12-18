@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/app_version.dart';
 import 'package:frontend/main.dart';
 import 'package:frontend/services/latin_ime.dart';
 import 'package:frontend/token.dart';
@@ -12,6 +13,7 @@ import 'package:frontend/ui/desktop/components/desktop_button.dart';
 import 'package:frontend/ui/desktop/components/desktop_header.dart';
 import 'package:frontend/ui/desktop/components/desktop_status_bar.dart';
 import 'package:frontend/ui/dialogs/add_edit_word_dialog.dart';
+import 'package:frontend/ui/dialogs/privacy_settings_dialog.dart';
 import 'package:frontend/ui/dictionary/dictionary_browse_view.dart';
 import 'package:frontend/ui/moderator/edit_suggestion_dialog.dart';
 import 'package:frontend/ui/moderator/moderator_page.dart';
@@ -35,6 +37,36 @@ void main() {
 
       final withFvs4 = LatinIme.convertLatinToMongolianUnicode('h4');
       expect(withFvs4.codeUnitAt(1), 0x180F); // Mongol.fvs4
+    });
+
+    test('Handles nirugu (_) and ZWJ mapping and round-trips correctly', () {
+      expect(LatinIme.convertLatinToMongolianUnicode('a_'), 'ᠠ\u180A');
+      expect(LatinIme.convertLatinToMongolianUnicode('ni_'), 'ᠨᠢ\u180A');
+      expect(LatinIme.convertLatinToMongolianUnicode('v_'), 'ᠤ\u180A');
+      expect(LatinIme.convertLatinToMongolianUnicode('_'), '\u180A');
+
+      expect(LatinIme.convertToLatin('ᠠ\u180A'), 'a_');
+      expect(LatinIme.convertToLatin('ᠨᠢ\u180A'), 'ni_');
+      expect(LatinIme.convertToLatin('ᠤ\u180A'), 'v_');
+      expect(LatinIme.convertToLatin('ᠠ\u200D'), 'a_');
+
+      for (final latin in ['a_', 'ni_', 'v_', '_', '_a', '_a_']) {
+        final menksoft = LatinIme.latinToMenksoft(latin);
+        expect(LatinIme.menksoftToLatin(menksoft), latin);
+      }
+
+      expect(
+        LatinIme.menksoftToUnicode(LatinIme.latinToMenksoft('a_')),
+        'ᠠ\u180A',
+      );
+      expect(
+        LatinIme.menksoftToUnicode(LatinIme.latinToMenksoft('ni_')),
+        'ᠨᠢ\u180A',
+      );
+      expect(
+        LatinIme.menksoftToUnicode(LatinIme.latinToMenksoft('v_')),
+        'ᠤ\u180A',
+      );
     });
 
     test('Converts Menksoft back to Latin transliteration', () {
@@ -95,6 +127,18 @@ void main() {
         );
       },
     );
+  });
+
+  group('App Version Tests', () {
+    test('appVersion matches pubspec.yaml version', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final match = RegExp(
+        r'^version:\s*([^+\s#]+)',
+        multiLine: true,
+      ).firstMatch(pubspec);
+      expect(match, isNotNull);
+      expect(appVersion, match!.group(1));
+    });
   });
 
   group('Homonym Selection Reconciliation Tests', () {
@@ -287,6 +331,9 @@ void main() {
 
       // Check vertical Mongol text placeholder in empty output area
       expect(find.byType(MongolText), findsOneWidget);
+
+      // Check subtle version number in desktop status bar
+      expect(find.text('v$appVersion'), findsOneWidget);
     });
 
     testWidgets('Guest user sees Login button without persistent token', (
@@ -478,6 +525,7 @@ void main() {
         // Keyboard should now be visible on the right side of the Mongolian preview
         expect(find.byTooltip('Товчлуур нуух'), findsOneWidget);
         expect(find.text('Эгшиг (Vowels)'), findsOneWidget);
+        expect(find.text('_ Nirugu (_)', findRichText: true), findsOneWidget);
 
         final keyboardFinder = find.text('Эгшиг (Vowels)');
         expect(
@@ -1011,6 +1059,13 @@ void main() {
         expect(find.text('Нууцлал ба тохиргоо'), findsOneWidget);
         expect(find.text('Цуцлах'), findsOneWidget);
         expect(find.text('Хадгалах'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(PrivacySettingsDialog),
+            matching: find.text('v$appVersion'),
+          ),
+          findsOneWidget,
+        );
 
         // Switch to "Don't save context"
         await tester.tap(find.text('Утгын орчныг хадгалахгүй'));

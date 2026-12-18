@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../app_version.dart';
 import '../desktop_theme.dart';
 
 class DesktopStatusBar extends StatelessWidget {
@@ -129,16 +130,33 @@ class DesktopStatusBar extends StatelessWidget {
 
                   const SizedBox(width: 16),
 
-                  // --- Right Group: Server Status ---
-                  if (!isCompact)
-                    Text(
-                      serverStatus,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: DesktopTheme.textMuted,
-                        fontFamily: null,
+                  // --- Right Group: Server Status + Version ---
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!isCompact) ...[
+                        Text(
+                          serverStatus,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: DesktopTheme.textMuted,
+                            fontFamily: null,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        _buildDivider(),
+                        const SizedBox(width: 10),
+                      ],
+                      const Text(
+                        'v$appVersion',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: DesktopTheme.textMuted,
+                          fontFamily: null,
+                        ),
                       ),
-                    ),
+                    ],
+                  ),
                 ],
               ),
             ),

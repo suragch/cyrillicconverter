@@ -1,3 +1,8 @@
+## 1.4.0 - 2026.12.18
+
+- Add Mongolian nirugu (`U+180A`, `᠊`) support using `_` as the Latin shortcut (also mapping deprecated `ZWJ` / `U+200D` to `_`), and add a `Nirugu (_)` key to the virtual keyboard in `AddEditWordDialog` and `EditSuggestionDialog`.
+- Display the app version (`v1.4.0`) in `DesktopStatusBar` (desktop/tablet) and in the footer of `PrivacySettingsDialog` (desktop and mobile).
+
 ## 1.3.2 - 2026.11.20
 
 - Enable `--web-content-hash` builds with inlined `flutter_bootstrap.js`, automatic legacy service worker unregistration, and stale bundle pruning during deploy to prevent browser/Cloudflare cache staleness after updates.

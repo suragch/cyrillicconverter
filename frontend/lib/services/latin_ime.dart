@@ -170,6 +170,10 @@ class LatinIme {
         case 0x202F: // Narrow No-Break Space (NNBS)
           buffer.write('-');
           break;
+        case Mongol.nirugu:
+        case 0x200D: // Zero-Width Joiner (ZWJ)
+          buffer.write('_');
+          break;
         case Mongol.fvs1:
           buffer.write('1');
           break;
@@ -344,6 +348,8 @@ class LatinIme {
         converted.write(String.fromCharCode(Mongol.fvs4));
       } else if (char == '-') {
         converted.write(String.fromCharCode(Mongol.mvs));
+      } else if (char == '_') {
+        converted.write(String.fromCharCode(Mongol.nirugu));
       } else if (char == '1' && _notNumber(latinText)) {
         converted.write(String.fromCharCode(Mongol.fvs1));
       } else if (char == '2' && _notNumber(latinText)) {

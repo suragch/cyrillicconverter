@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../app_version.dart';
 import '../desktop/components/desktop_button.dart';
 import '../desktop/components/desktop_dialog.dart';
 import '../desktop/desktop_theme.dart';
@@ -97,6 +98,11 @@ class _PrivacySettingsDialogState extends State<PrivacySettingsDialog> {
         ),
       ),
       actions: [
+        const Text(
+          'v$appVersion',
+          style: TextStyle(fontSize: 11, color: DesktopTheme.textMuted),
+        ),
+        const Spacer(),
         if (!widget.isFirstTimePrompt) ...[
           DesktopButton(
             onPressed: () {
